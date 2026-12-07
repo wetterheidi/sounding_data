@@ -2,6 +2,10 @@
 <html lang="de">
 
 <head>
+  <!-- cockpit: als Panel eingebettet (?embed=1) – Titel/Fußzeilen ausblenden.
+       Das Folgen steuert dann der zentrale Schalter der Hülle. -->
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embedded');</script>
+  <style>html.embedded header h1 { display: none !important; }</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TlogP Sounding Viewer</title>
@@ -8942,6 +8946,7 @@
         paint();
       });
       document.body.appendChild(btn);
+      if (sync.embedded) btn.style.display = 'none';   // eingebettet: zentraler Schalter der Hülle
       paint();
 
       // Start: läuft schon ein Kontext (anderer Tab oder Link), direkt diesen Ort laden
