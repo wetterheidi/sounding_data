@@ -361,6 +361,21 @@ genug beieinanderliegen.
 - **DEM-Höhe:** Checkbox blendet eine Referenzlinie auf Basis Copernicus-DEM90 ein (Standard: aus)
 - **Modellwolken:** per Default aktiv (nutzt QW/QI/Bedeckungsgrad des Modells statt reiner RH-Schwelle)
 
+### Schmale Fenster (Kompakt-Layout, z. B. Cockpit-Panel)
+Ab einer Viewer-Breite von **≤ 1400 px** (im Cockpit: Breite des iframe-Panels) schaltet das Layout
+um, damit das Diagramm den Platz behält. Die Projektion ändert sich dabei nicht: Die Neigung aller
+Isolinien bleibt gleich, ein schmaleres Diagramm zeigt einfach eine kleinere Temperaturspanne.
+
+- **Mauszeiger-Werte** (Druck, AGL, AMSL, T, Td, RH, Wind) stehen in einer Leiste über dem Diagramm
+- **☰ Daten** und **▤ Indizes** öffnen Datenpanel bzw. Indizes als Overlay über dem Diagramm;
+  immer nur eines offen, **Esc** schließt. Beim Laden sind beide zu (nicht gemerkt)
+- Rechts neben den Windfiedern entfällt die Druckbeschriftung (der Druck steht in der Leiste),
+  die Wolkenlegende steht untereinander
+- Header und Zeitleiste sind kompakter, die Stundenbeschriftung wird bei wenig Platz ausgedünnt
+- Die Temperaturbeschriftung unten wird bei großer T-Spanne (breites, flaches Panel) auf jede
+  2./3./5. Isotherme ausgedünnt, 0 °C bleibt immer beschriftet (gilt in jedem Layout)
+- Zusatzprofile bleiben neben dem Diagramm (unter 700 px ausgeblendet)
+
 ### Diagrammwerte am Mauspunkt
 Die Sidebar zeigt beim Hovern die Werte des **Profils** auf dem nächsten Modell-Level. Für die
 Werte des **Diagramms** genau unter dem Mauszeiger (unabhängig von der Kurve) gibt es einen

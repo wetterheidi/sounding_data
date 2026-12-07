@@ -614,26 +614,6 @@
       gap: 12px;
     }
 
-    @media (max-width: 700px) {
-      #sidebar {
-        width: 100%;
-        max-width: 100%;
-        border-left: none;
-        border-top: 1px solid var(--border);
-      }
-
-      #data-panel {
-        width: 100%;
-        min-width: 0;
-        max-width: 100%;
-        border-right: none;
-        border-bottom: 1px solid var(--border);
-      }
-
-      #main {
-        flex-direction: column;
-      }
-    }
 
     .sidebar-section h3 {
       font-family: var(--mono);
@@ -1024,6 +1004,65 @@
     #loc-runs-wrap { border-bottom: 1px solid var(--border); padding-bottom: 12px; }
     #loc-runs-picker { max-height: 140px; overflow-y: auto; }
     #mlpl-load-row { text-align: right; }
+
+    /* ------------------------------------------------------------------ */
+    /* Kompakt-Layout: schmales Fenster bzw. Cockpit-Panel (iframe)        */
+    /* Schwelle = COMPACT_MQ im Skript. Das Diagramm behält seine volle    */
+    /* Breite; Datenpanel und Indizes gehen als Overlay darüber auf, die  */
+    /* Mauszeiger-Werte stehen in einer Leiste über dem Diagramm.         */
+    /* ------------------------------------------------------------------ */
+    #cursor-strip { display: none; }
+    .compact-only { display: none; }
+    @media (max-width: 1400px) {
+      header { padding: 6px 12px; gap: 10px; }
+      header h1 .h1-sub { display: none; }
+      #timebar { padding: 6px 12px; gap: 10px; }
+      #time-display { min-width: 0; }
+      .compact-only { display: inline-block; }
+
+      #main { position: relative; }
+      #data-panel,
+      #sidebar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        z-index: 40;
+        display: none;
+        box-shadow: 0 0 24px rgba(0, 0, 0, 0.45);
+      }
+      #data-panel { left: 0; }
+      #sidebar { right: 0; width: 310px; max-width: 100%; }
+      html.dp-open #data-panel,
+      html.sb-open #sidebar { display: flex; }
+      html.dp-open #btn-panel-toggle,
+      html.sb-open #btn-sidebar-toggle { background: var(--accent2); color: #fff; }
+
+      #cursor-strip {
+        display: block;
+        background: var(--bg2);
+        border-bottom: 1px solid var(--border);
+        padding: 4px 12px;
+      }
+      #cursor-strip .sidebar-section {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        border: none !important;
+        padding: 0 !important;
+      }
+      #cursor-strip h3,
+      #cursor-strip .nm-long { display: none; }
+      #cursor-strip .index-row { gap: 6px; padding: 0; }
+      #cursor-strip .index-val { font-size: 11px; text-align: left; }
+      /* Feste Mindestbreiten, damit die Leiste beim Mausbewegen nicht zappelt */
+      #cursor-strip #cur-p { min-width: 8ch; }
+      #cursor-strip #cur-z-agl { min-width: 16ch; }
+      #cursor-strip #cur-z-amsl { min-width: 17ch; }
+      #cursor-strip #cur-t,
+      #cursor-strip #cur-td { min-width: 8ch; }
+      #cursor-strip #cur-rh { min-width: 5ch; }
+      #cursor-strip #cur-wind { min-width: 15ch; }
+    }
   </style>
 </head>
 
@@ -1033,7 +1072,7 @@
      HEADER
      ==================================================================== -->
   <header>
-    <h1>T<span>log</span>P<span style="color:var(--text2);font-weight:300"> Sounding Viewer</span></h1>
+    <h1>T<span>log</span>P<span class="h1-sub" style="color:var(--text2);font-weight:300"> Sounding Viewer</span></h1>
     <div class="meta-chips" id="meta-chips">
       <button class="btn" id="btn-panel-toggle"
         title="Datenpanel ein-/ausklappen">☰ Daten</button>
@@ -1041,6 +1080,8 @@
       <span class="chip accent" id="chip-time">Keine Daten</span>
     </div>
     <div class="file-drop">
+      <button class="btn compact-only" id="btn-sidebar-toggle"
+        title="Indizes und Auswertungen ein-/ausblenden (Esc schließt)">▤ Indizes</button>
       <div id="profile-menu-wrap">
         <button class="btn" id="btn-profiles"
           title="Zusätzliche Vertikalprofile rechts neben dem Diagramm ein-/ausblenden">▥ Profile</button>
@@ -1220,6 +1261,10 @@
   <!-- ====================================================================
      HAUPTBEREICH
      ==================================================================== -->
+  <!-- Mauszeiger-Werte im Kompakt-Layout (Abschnitt wird per JS aus der
+       Seitenleiste hierher umgehängt) -->
+  <div id="cursor-strip"></div>
+
   <div id="main">
 
     <!-- ==================================================================
@@ -1269,13 +1314,13 @@
     <!-- Seitenleiste -->
     <div id="sidebar">
 
-      <div class="sidebar-section" style="border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+      <div class="sidebar-section" id="cursor-section" style="border-bottom: 1px solid var(--border); padding-bottom: 8px;">
         <h3>Mauszeiger (Level)</h3>
         <div class="index-row"><span class="index-name">Druck</span><span class="index-val" id="cur-p">—</span></div>
 
-        <div class="index-row"><span class="index-name">Höhe (AGL)</span><span class="index-val" id="cur-z-agl">—</span>
+        <div class="index-row"><span class="index-name"><span class="nm-long">Höhe (</span>AGL<span class="nm-long">)</span></span><span class="index-val" id="cur-z-agl">—</span>
         </div>
-        <div class="index-row"><span class="index-name" title="Genähert über ISA-Bodendruck">Höhe (AMSL)</span><span
+        <div class="index-row"><span class="index-name" title="Genähert über ISA-Bodendruck"><span class="nm-long">Höhe (</span>AMSL<span class="nm-long">)</span></span><span
             class="index-val" id="cur-z-amsl">—</span></div>
 
         <div class="index-row"><span class="index-name">T</span><span class="index-val" id="cur-t"
@@ -2274,6 +2319,14 @@
     const ctx = canvas.getContext('2d');
     let proj = null;
 
+    // Kompakt-Layout (gleiche Schwelle wie @media im CSS). Die Projektion
+    // bleibt unverändert (45°-Isolinien!) — Platz kommt nur aus Overlays und
+    // dem schmaleren rechten Rand (keine Druckbeschriftung an den Fiedern).
+    const COMPACT_MQ = window.matchMedia('(max-width: 1400px)');
+    const isCompact = () => COMPACT_MQ.matches;
+    const MARGIN_RIGHT_FULL = 135;
+    const MARGIN_RIGHT_COMPACT = 95;
+
     function resizeCanvas() {
       const wrap = document.getElementById('chart-wrap');
       const dpr = window.devicePixelRatio || 1;
@@ -2289,6 +2342,7 @@
       ctx.scale(dpr, dpr);
       if (proj) {
         proj.canvas = canvas;
+        proj.margin.right = isCompact() ? MARGIN_RIGHT_COMPACT : MARGIN_RIGHT_FULL;
         proj.resize();
       }
       redraw();
@@ -2472,7 +2526,14 @@
 
       // --- Temperatur-Labels am UNTEREN Rand ---
       const current_p_bottom = proj.canvasY2p(m.top + H);
+      // Bei breitem, flachem Diagramm (große T-Spanne) liegen die 10-K-Labels
+      // zu dicht: dann nur jede 2./3./5. Isotherme beschriften (0 °C immer).
+      // Nur die Beschriftung wird ausgedünnt, Isothermen und Geometrie nicht.
+      const px10K = Math.abs(proj.toCanvas(10, current_p_bottom).x - proj.toCanvas(0, current_p_bottom).x);
+      const LABEL_MIN_PX = 44;   // "-70°C" in 11 px Mono + Luft
+      const tStep = 10 * ([1, 2, 3, 5, 10].find(k => k * px10K >= LABEL_MIN_PX) || 10);
       for (let T = -150; T <= 150; T += 10) {
+        if (T % tStep !== 0) continue;
         const c_bottom = proj.toCanvas(T, current_p_bottom);
         if (c_bottom.x >= m.left && c_bottom.x <= m.left + W) {
           ctx.fillStyle = T === 0 ? PALETTE.isotherm0 : PALETTE.axisLabel;
@@ -2697,13 +2758,15 @@
         ];
         ctx.font = '9px IBM Plex Mono, monospace';
         ctx.textAlign = 'left';
-        let lx = cbX;
+        // Kompakt (schmaler rechter Rand): Legende untereinander statt nebeneinander
+        const stacked = isCompact();
+        let lx = cbX, ly = legY;
         legItems.forEach(({ label, color }) => {
           ctx.fillStyle = color;
-          ctx.fillRect(lx, legY, 8, 8);
+          ctx.fillRect(lx, ly, 8, 8);
           ctx.fillStyle = PALETTE.axisLabel;
-          ctx.fillText(label, lx + 10, legY + 8);
-          lx += 36;
+          ctx.fillText(label, lx + 10, ly + 8);
+          if (stacked) ly += 10; else lx += 36;
         });
       }
 
@@ -3050,6 +3113,7 @@
         const l = lvls[idx];
         const y = proj.toCanvasY(l.p_hPa);
         drawWindBarb(ctx, barbX, y, l.wspd_kn, l.wdir_deg, 18, layerAdvectionColor(visIdx));
+        if (isCompact()) return;   // Kompakt: Druck steht in der Mauszeiger-Leiste
         ctx.fillStyle = PALETTE.axisLabel;
         ctx.font = '11px IBM Plex Mono, monospace';
         ctx.textAlign = 'left';
@@ -5199,7 +5263,22 @@
         span.onclick = () => jumpTo(i);
         ticks.appendChild(span);
       });
+      thinTimeTicks();
     }
+
+    // Bei wenig Breite nur jede k-te Stundenbeschriftung zeigen (k aus 1/2/3/6/12…),
+    // damit sich die Labels nicht überlappen. Läuft auch bei jeder Größenänderung.
+    function thinTimeTicks() {
+      const ticks = document.getElementById('time-ticks');
+      const spans = ticks.children;
+      const n = spans.length;
+      if (!n) return;
+      const LABEL_PX = 34;
+      const need = n * LABEL_PX / Math.max(1, ticks.clientWidth);
+      const step = [1, 2, 3, 6, 12, 24, 48].find(k => k >= need) || Math.ceil(need);
+      for (let i = 0; i < n; i++) spans[i].style.visibility = (i % step === 0) ? '' : 'hidden';
+    }
+    new ResizeObserver(thinTimeTicks).observe(document.getElementById('time-ticks'));
 
     function jumpTo(idx) {
       STATE.currentIdx = Math.max(0, Math.min(idx, STATE.soundings.length - 1));
@@ -5960,13 +6039,46 @@
       // Das Diagramm muss nach der Breitenänderung neu vermessen werden
       requestAnimationFrame(() => { resizeCanvas(); redraw(); });
     }
-    document.getElementById('panel-collapse').addEventListener('click', () => setPanelCollapsed(true));
+    // Kompakt-Layout: Datenpanel (dp) und Indizes (sb) sind Overlays über dem
+    // Diagramm; immer höchstens eines offen. Nicht gespeichert — beim Laden
+    // ist das Diagramm frei. Der gemerkte Klappzustand gilt nur fürs breite Layout.
+    function setOverlay(which, on) {
+      const cl = document.documentElement.classList;
+      cl.toggle(which + '-open', on);
+      if (on) cl.remove(which === 'dp' ? 'sb-open' : 'dp-open');
+    }
+    const overlayOpen = which => document.documentElement.classList.contains(which + '-open');
+
+    document.getElementById('panel-collapse').addEventListener('click', () => {
+      if (isCompact()) setOverlay('dp', false); else setPanelCollapsed(true);
+    });
     document.getElementById('btn-panel-toggle').addEventListener('click', () => {
-      setPanelCollapsed(!document.documentElement.classList.contains('panel-collapsed'));
+      if (isCompact()) setOverlay('dp', !overlayOpen('dp'));
+      else setPanelCollapsed(!document.documentElement.classList.contains('panel-collapsed'));
+    });
+    document.getElementById('btn-sidebar-toggle').addEventListener('click', () => setOverlay('sb', !overlayOpen('sb')));
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && isCompact()) { setOverlay('dp', false); setOverlay('sb', false); }
     });
     try {
       if (localStorage.getItem(PANEL_KEY) === '1') document.documentElement.classList.add('panel-collapsed');
     } catch { /* ignorieren */ }
+
+    // Mauszeiger-Abschnitt zwischen Seitenleiste und Kompakt-Leiste umhängen
+    // (IDs bleiben dieselben, die Aktualisierung per getElementById läuft weiter)
+    function applyCompactLayout() {
+      const sec = document.getElementById('cursor-section');
+      if (isCompact()) {
+        document.getElementById('cursor-strip').appendChild(sec);
+      } else {
+        document.getElementById('sidebar').prepend(sec);
+        setOverlay('dp', false);
+        setOverlay('sb', false);
+      }
+      if (proj) requestAnimationFrame(() => { resizeCanvas(); redraw(); });
+    }
+    COMPACT_MQ.addEventListener('change', applyCompactLayout);
+    applyCompactLayout();
 
     // =========================================================================
     // Live-Abruf von Open-Meteo (Portierung aus om/index.html)
