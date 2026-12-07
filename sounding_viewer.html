@@ -8013,7 +8013,7 @@
     // DATA_BASE: Hetzner-Server (primär) oder GitHub raw (Fallback).
     // Zum Zurückfallen auf GitHub: DATA_BASE auf den auskommentierten Wert setzen.
     // =========================================================================
-    const DATA_BASE = '/data';
+    const DATA_BASE = 'data';   // relativ zur Seite: funktioniert unter tlogpviewer.wetterheidi.de/ und cockpit.wetterheidi.de/tlogp/
     // const DATA_BASE = 'https://raw.githubusercontent.com/wetterheidi/sounding_data/main/data';
 
     // Schließt den Dialog NICHT automatisch — wie jeder Ladevorgang: erst der
@@ -8698,6 +8698,146 @@
     // bleibt leer (siehe #empty-state), bis über "＋ Daten laden" bewusst
     // eine Quelle gewählt wird.
     init();
+  </script>
+
+  <!-- Kontext-Sync (Stufe 0): nur unter cockpit.wetterheidi.de aktiv. Auf
+       tlogpviewer.wetterheidi.de passiert nichts. Modul: /meteokit/src/context.js -->
+  <script type="module">
+    if (location.hostname === 'cockpit.wetterheidi.de') {
+      import('/meteokit/src/context.js')
+        .then(initCockpitSync)
+        .catch(err => console.warn('[cockpit] Kontext-Sync nicht verfügbar:', err));
+    }
+
+    function initCockpitSync({ createContextSync, contextFromSearch }) {
+      const FOLLOW_KEY = 'tlogp-sync';
+      let follow = true;
+      try { follow = localStorage.getItem(FOLLOW_KEY) !== 'off'; } catch { /* egal */ }
+      const sync = createContextSync({ app: 'tlogp', initial: contextFromSearch(location.search), follow });
+      const loadBtn = document.getElementById('om-load');
+      const round4 = x => Math.round(Number(x) * 1e4) / 1e4;
+      const keyOf = p => (p ? `${round4(p.lat)},${round4(p.lon)}` : '');
+      const isLoading = () => loadBtn.disabled;
+      let applying = false;    // true, solange eine Änderung von außen übernommen wird
+      let queuedPoint = null;  // Ort, der während eines laufenden Abrufs ankam
+      let loadedKey = '';
+
+      // Kleiner Hinweis unten rechts (der Ladedialog ist beim Sync-Abruf zu)
+      const toastEl = document.createElement('div');
+      Object.assign(toastEl.style, {
+        position: 'fixed', right: '12px', bottom: '12px', zIndex: 2000, maxWidth: '360px', display: 'none',
+        padding: '6px 12px', borderRadius: '8px', background: 'rgba(15,25,40,.88)', color: '#fff', font: '12px sans-serif',
+      });
+      document.body.appendChild(toastEl);
+      const toast = (msg, isError = false) => {
+        toastEl.textContent = msg;
+        toastEl.style.background = isError ? 'rgba(150,30,30,.92)' : 'rgba(15,25,40,.88)';
+        toastEl.style.display = 'block';
+      };
+      const hideToast = () => { toastEl.style.display = 'none'; };
+
+      // Kontext → Ort: Modelldaten für den neuen Ort laden. Der neue Ort ersetzt
+      // den Bestand (sonst würde er nur als Vergleichskurve dazukommen).
+      async function loadPoint(p) {
+        if (!p || keyOf(p) === loadedKey) return;
+        if (isLoading()) { queuedPoint = p; return; }
+        setOmLocation(p.lat, p.lon);
+        document.getElementById('om-alias').value = p.label ?? '';
+        closeOmDialog();
+        toast(`Lade ${p.label || `${p.lat}, ${p.lon}`} …`);
+        const chk = document.getElementById('chk-replace');
+        const before = chk.checked;
+        chk.checked = true;
+        try { await omLoadFromApi(); } finally { chk.checked = before; }
+      }
+
+      // Kontext → Zeit: Profil mit der nächstliegenden valid_time
+      function applyTime(t) {
+        const list = STATE.soundings;
+        if (!t || !list?.length) return;
+        const ms = Date.parse(t);
+        let best = -1, bestDiff = Infinity;
+        list.forEach((s, i) => {
+          const d = Math.abs(Date.parse(s.valid_time) - ms);
+          if (d < bestDiff) { bestDiff = d; best = i; }
+        });
+        if (best < 0 || best === STATE.currentIdx) return;
+        applying = true;
+        try { jumpTo(best); } finally { applying = false; }
+      }
+
+      // Zeit → Kontext: jeder Zeitwechsel durch Nutzer (Schieber, Pfeiltasten, Animation)
+      const origJumpTo = window.jumpTo;
+      window.jumpTo = function (idx) {
+        origJumpTo(idx);
+        if (applying || isLoading() || !sync.follow) return;
+        const s = STATE.soundings[STATE.currentIdx];
+        if (s?.valid_time) sync.set({ time: s.valid_time });
+      };
+
+      // Nach jedem Abruf: Ort und Lauf melden, Kontextzeit übernehmen
+      function afterLoad() {
+        const st = document.getElementById('om-status');
+        if (st?.classList.contains('error')) toast(st.textContent, true); else hideToast();
+        const s = STATE.soundings[0];
+        if (s && s.model !== 'Radiosonde' && s.target_lat != null) {
+          loadedKey = keyOf({ lat: s.target_lat, lon: s.target_lon });
+          if (sync.follow) {
+            const cur = sync.get().point;
+            if (keyOf(cur) !== loadedKey) {
+              sync.set({ point: {
+                lat: s.target_lat, lon: s.target_lon,
+                ...(s.location_alias ? { label: s.location_alias } : {}),
+                ...(s.hsurf_m != null ? { elev: s.hsurf_m } : {}),
+              } });
+            }
+            if (/^\d{8}$/.test(s.run_date ?? '') && s.run_hour != null) {
+              const rd = s.run_date;
+              sync.set({ run: { model: s.model, init: `${rd.slice(0, 4)}-${rd.slice(4, 6)}-${rd.slice(6, 8)}T${String(s.run_hour).padStart(2, '0')}:00Z` } });
+            }
+            applyTime(sync.get().time);
+          }
+        }
+        if (queuedPoint) { const p = queuedPoint; queuedPoint = null; loadPoint(p); }
+      }
+      new MutationObserver(() => { if (!isLoading()) afterLoad(); })
+        .observe(loadBtn, { attributes: true, attributeFilter: ['disabled'] });
+
+      sync.onChange((ctx, { changed, source }) => {
+        if (source !== 'local') {
+          if (changed.includes('point')) loadPoint(ctx.point);
+          if (changed.includes('time')) applyTime(ctx.time);
+        }
+        sync.writeUrl();
+      });
+
+      // Schalter "Sync an/aus"
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.title = 'Ort und Zeit mit den anderen Tools unter cockpit.wetterheidi.de abgleichen.';
+      Object.assign(btn.style, {
+        position: 'fixed', top: '8px', left: '50%', transform: 'translateX(-50%)', zIndex: 2000,
+        padding: '4px 12px', borderRadius: '14px', border: '1px solid rgba(255,255,255,.35)',
+        background: 'rgba(15,25,40,.8)', color: '#fff', font: '600 12px sans-serif', cursor: 'pointer',
+      });
+      const paint = () => {
+        btn.textContent = sync.follow ? '⇄ Sync an' : '⇄ Sync aus';
+        btn.style.opacity = sync.follow ? '1' : '.55';
+      };
+      btn.addEventListener('click', () => {
+        sync.follow = !sync.follow;
+        try { localStorage.setItem(FOLLOW_KEY, sync.follow ? 'on' : 'off'); } catch { /* egal */ }
+        paint();
+      });
+      document.body.appendChild(btn);
+      paint();
+
+      // Start: läuft schon ein Kontext (anderer Tab oder Link), direkt diesen Ort laden
+      setTimeout(() => {
+        const c = sync.get();
+        if (sync.follow && c.point && !STATE.soundings.length) loadPoint(c.point);
+      }, 400);
+    }
   </script>
 </body>
 
