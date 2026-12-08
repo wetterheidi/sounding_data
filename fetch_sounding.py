@@ -79,13 +79,11 @@ MODEL_CFG = {
 
 # Terrain-Höhe (Copernicus DEM90) -- unabhängig vom DWD-Opendata-Pfad dieses
 # Skripts. Server-Kette in Prioritätsreihenfolge (wie fetch_sounding_openmeteo.py):
-# open-meteo.wetterheidi.de hat (Stand 2026-09-27) noch kein DEM90 und antwortet
-# mit {"elevation":[nan]} (kein gültiges JSON) -- wird übersprungen und greift
-# automatisch, sobald dort DEM90 liegt. Danach Michaels Server, zuletzt die
-# öffentliche Instanz.
+# open-meteo.wetterheidi.de (DEM90 seit 2026-09-27; ein {"elevation":[nan]} würde
+# übersprungen), danach die öffentliche Instanz. Michaels Server war bis 2026-12
+# dazwischen und ist abgeschaltet.
 DEM_ELEVATION_URLS = [
     "https://open-meteo.wetterheidi.de/v1/elevation",
-    "https://open-meteo.mah.priv.at/v1/elevation",
     "https://api.open-meteo.com/v1/elevation",
 ]
 

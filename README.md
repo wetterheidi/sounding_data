@@ -42,7 +42,7 @@ Die HTML-Dateien liegen zwar auch im Git-Klon, ausgeliefert wird aber nur
 **Datenpfad:**
 - Zwei `systemd`-Timer starten `run_locations.sh` pünktlich zur DWD-Verfügbarkeit
 - Das Skript ruft pro aktivem Ort und Modell **zwei** Fetcher nacheinander auf und schreibt die JSON-Dateien nach `/apps/TLogPViewer/data/`:
-  - `fetch_sounding_openmeteo.py` – native Modelllevel fertig berechnet von Open-Meteo (primär `open-meteo.wetterheidi.de`, Fallback Michaels Server); Dateiname mit Suffix `_OM`
+  - `fetch_sounding_openmeteo.py` – native Modelllevel fertig berechnet von Open-Meteo (`open-meteo.wetterheidi.de`); Dateiname mit Suffix `_OM`
   - `fetch_sounding.py` – GRIB2-Dateien direkt vom DWD-Opendata-Server, per eccodes dekodiert; per Schalterdatei pausierbar (derzeit pausiert, siehe [DWD-Opendata-Abruf pausieren](#dwd-opendata-abruf-pausieren--wieder-aktivieren))
 - Nach jedem Ort wird `data/index.json` neu erzeugt
 - nginx liefert die JSON-Dateien direkt aus – kein GitHub im Datenpfad
@@ -223,9 +223,8 @@ Eigenständige Variante des Viewers unter https://tlogpviewer.wetterheidi.de/om/
 live von Open-Meteo geladen, der Ort wird per Leaflet-Karte (oder Koordinaten-Eingabe)
 gewählt.
 
-- **Modelllevel** (native ICON-Level): primär `open-meteo.wetterheidi.de` (ICON-D2,
-  ICON-EU und ICON Global), Fallback `open-meteo.mah.priv.at` bzw. für ICON Global
-  `open-meteo-temp.mah.priv.at`. Lauf automatisch der neueste laut `meta.json` desselben
+- **Modelllevel** (native ICON-Level): `open-meteo.wetterheidi.de` (ICON-D2,
+  ICON-EU und ICON Global). Lauf automatisch der neueste laut `meta.json` desselben
   Servers. Die Statuszeile nach dem Laden nennt den tatsächlich liefernden Server
   („⚠ Fallback“, wenn nicht der primäre), jedes Profil trägt ihn im Feld `om_server`
   — JS-Portierung von `fetch_sounding_openmeteo.py` (dort gleiche Server-Reihenfolge)

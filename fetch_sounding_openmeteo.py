@@ -25,32 +25,22 @@ from urllib import error as urlerror, parse as urlparse, request as urlrequest
 logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(levelname)-7s  %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger(__name__)
 
-# Primärer Server seit 2026-09: hostet ICON-D2, ICON-EU UND ICON Global mit
-# identischem API-Aufbau (Stichprobe 2026-09-27: für ICON-D2/-EU wertgleich mit
-# SERVER_DEFAULT). Michaels Server bleiben als Fallback, s. MODEL_CFG["servers"].
+# Modelllevel-Server: open-meteo.wetterheidi.de hostet ICON-D2, ICON-EU UND
+# ICON Global. Michaels Server (open-meteo.mah.priv.at, ICON Global auf
+# open-meteo-temp.mah.priv.at) waren bis 2026-12 Fallback und sind abgeschaltet;
+# MODEL_CFG["servers"] bleibt eine Liste, falls wieder ein Ausweich-Host dazukommt.
 SERVER_PRIMARY = "open-meteo.wetterheidi.de"
-# Produktions-Instanz (open-meteo-dev.mah.priv.at hängt an einer kaputten
-# Ingestion und blieb auf altem Modelllauf stehen, siehe Absprache mit Michael).
-# Seit 2026-09 nur noch Fallback.
-SERVER_DEFAULT = "open-meteo.mah.priv.at"
-# ICON Global (Modelllevel) läuft seit 2026-08 auf einem eigenen Server (Absprache
-# mit Michael): die dwd_icon-Ingestion auf SERVER_DEFAULT ist kaputt (meta.json
-# liefert 500, Modelllevel-Felder kommen durchgehend null zurück) — auf diesem
-# Server ist ICON Global separat lauffähig. Seit 2026-09 nur noch Fallback
-# (Stichprobe 2026-09-27: liefert inzwischen ebenfalls meist null).
-SERVER_ICON_GLOBAL = "open-meteo-temp.mah.priv.at"
-# DEM90-Geländehöhe: Server-Kette. SERVER_PRIMARY hat (Stand 2026-09-27) noch
-# kein DEM90 und antwortet mit {"elevation":[nan]} (kein gültiges JSON) -- wird
-# übersprungen und greift automatisch, sobald dort DEM90 liegt.
-ELEVATION_SERVERS = [SERVER_PRIMARY, SERVER_DEFAULT, "api.open-meteo.com"]
+# DEM90-Geländehöhe: Server-Kette (DEM90 auf SERVER_PRIMARY seit 2026-09-27; ein
+# {"elevation":[nan]} würde übersprungen).
+ELEVATION_SERVERS = [SERVER_PRIMARY, "api.open-meteo.com"]
 BASE_URL = "https://{server}/v1/forecast"
 META_URL = "https://{server}/data/{dataset}/static/meta.json"
 ELEVATION_URL = "https://{server}/v1/elevation"
 
 MODEL_CFG = {
-    "icon-d2": {"api_model": "icon_d2", "dataset": "dwd_icon_d2", "n_levels": 65, "label": "ICON-D2", "servers": [SERVER_PRIMARY, SERVER_DEFAULT]},
-    "icon-eu": {"api_model": "icon_eu", "dataset": "dwd_icon_eu", "n_levels": 74, "label": "ICON-EU", "servers": [SERVER_PRIMARY, SERVER_DEFAULT]},
-    "icon":    {"api_model": "icon_global", "dataset": "dwd_icon", "n_levels": 120, "label": "ICON", "servers": [SERVER_PRIMARY, SERVER_ICON_GLOBAL]},
+    "icon-d2": {"api_model": "icon_d2", "dataset": "dwd_icon_d2", "n_levels": 65, "label": "ICON-D2", "servers": [SERVER_PRIMARY]},
+    "icon-eu": {"api_model": "icon_eu", "dataset": "dwd_icon_eu", "n_levels": 74, "label": "ICON-EU", "servers": [SERVER_PRIMARY]},
+    "icon":    {"api_model": "icon_global", "dataset": "dwd_icon", "n_levels": 120, "label": "ICON", "servers": [SERVER_PRIMARY]},
 }
 
 
