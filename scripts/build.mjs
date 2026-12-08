@@ -19,6 +19,8 @@ const files = [
   ['sounding_viewer.html', 'index.html'],
   ['admin.html', 'admin.html'],
   ['favicon.svg', 'favicon.svg'],
+  // wetterheidi-Grundwerte aus dem Nachbar-Repo meteokit
+  ['../meteokit/src/theme.css', 'theme.css'],
 ];
 const dirs = ['leaflet', 'om'];
 

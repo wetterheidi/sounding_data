@@ -1068,6 +1068,26 @@
       #cursor-strip #cur-wind { min-width: 15ch; }
     }
   </style>
+  <!-- wetterheidi-Grundwerte (theme.css beim Build aus meteokit kopiert); der
+       zweite Wert greift nur ohne theme.css. Fachliche Farben bleiben. -->
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    :root, :root[data-theme="light"] {
+      --bg: var(--wh-bg, #030406);
+      --bg2: var(--wh-surface, #0b0d12);
+      --bg3: var(--wh-surface-2, #161a24);
+      --border: var(--wh-border, #2a3040);
+      --border2: var(--wh-border-strong, #3d455c);
+      --text: var(--wh-text, #ffffff);
+      --text2: var(--wh-text-2, #b4bfd4);
+      --text3: var(--wh-text-3, #828fa8);
+      --accent: var(--wh-accent, #5ba4fc);
+      --accent2: var(--wh-accent-strong, #3b82f6);
+      --mono: var(--wh-mono, 'IBM Plex Mono', monospace);
+      --sans: var(--wh-sans, 'IBM Plex Sans', sans-serif);
+      --radius: var(--wh-radius, 6px);
+    }
+  </style>
 </head>
 
 <body>
@@ -8813,6 +8833,24 @@
       import('/meteokit/src/context.js')
         .then(initCockpitSync)
         .catch(err => console.warn('[cockpit] Kontext-Sync nicht verfügbar:', err));
+      // Tag/Nacht: eingebettet bestimmt die Hülle (meteokit/theme.js)
+      import('/meteokit/src/theme.js')
+        .then(({ bindTheme }) => {
+          const html = document.documentElement;
+          const btn = document.getElementById('btn-theme');
+          bindTheme({
+            get: () => (html.dataset.theme === 'light' ? 'light' : 'dark'),
+            // wie der eigene Schalter, aber ohne Speichern (gilt nur eingebettet)
+            set: (mode) => {
+              html.dataset.theme = mode === 'light' ? 'light' : '';
+              if (btn) btn.textContent = mode === 'light' ? '🌙' : '☀';
+              redraw();
+            },
+            watch: [html],
+            toggle: btn,
+          });
+        })
+        .catch(err => console.warn('[cockpit] Tag/Nacht-Abgleich nicht verfügbar:', err));
     }
 
     function initCockpitSync({ createContextSync, contextFromSearch }) {
