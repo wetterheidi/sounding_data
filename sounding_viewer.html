@@ -8882,9 +8882,24 @@
 
       // Kontext → Ort: Modelldaten für den neuen Ort laden. Der neue Ort ersetzt
       // den Bestand (sonst würde er nur als Vergleichskurve dazukommen).
+      // Hauptmodell vom cockpit (s. unten, bindPrefs); null = eigenes Modell
+      let mainModel = null, lastPoint = null;
+      function selectMainModel() {
+        if (!mainModel) return;
+        const src = mainModel.slice(0, 2);   // 'ml' | 'pl'
+        if (currentSrc !== src) setSource(src);
+        const sel = document.getElementById('om-model');
+        if (!sel.options.length) fillOmModels(src);   // Liste entsteht sonst erst beim Öffnen des Dialogs
+        if ([...sel.options].some(o => o.value === mainModel) && sel.value !== mainModel) {
+          sel.value = mainModel;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
       async function loadPoint(p) {
         if (!p || keyOf(p) === loadedKey) return;
         if (isLoading()) { queuedPoint = p; return; }
+        lastPoint = p;
+        selectMainModel();
         setOmLocation(p.lat, p.lon);
         document.getElementById('om-alias').value = p.label ?? '';
         closeOmDialog();
@@ -8976,6 +8991,34 @@
       document.body.appendChild(btn);
       if (sync.embedded) btn.style.display = 'none';   // eingebettet: zentraler Schalter der Hülle
       paint();
+
+      // Zentrale Einstellungen der Hülle (meteokit/prefs): das Hauptmodell folgt
+      // dem cockpit-Modell (Modelllevel für ICON, Druckflächen für ECMWF/GFS)
+      // und lädt bei einem Wechsel sofort neu. Weitere Profile zum Vergleich
+      // lassen sich wie bisher frei über den Ladedialog dazuholen.
+      import('/meteokit/src/prefs.js').then(({ bindPrefs, mapModel, showModelNote }) => {
+        const MODEL = {
+          icon_d2: 'ml:icon-d2', icon_eu: 'ml:icon-eu', icon_global: 'ml:icon',
+          ecmwf_ifs: 'pl:ecmwf_ifs025', gfs: 'pl:gfs_seamless',
+        };
+        bindPrefs({
+          apply(p) {
+            const key = mapModel(p.model, MODEL);
+            const changed = key && key !== mainModel;
+            mainModel = key;
+            const anchor = document.getElementById('om-model')?.closest('.om-field');
+            showModelNote(anchor, key ? null : p.model, document.getElementById('om-model')?.selectedOptions[0]?.textContent);
+            if (!key) return;
+            selectMainModel();
+            // schon geladene Modelldaten: mit dem neuen Hauptmodell neu laden
+            if (changed && loadedKey) {
+              const pt = sync.get().point || lastPoint;
+              loadedKey = '';
+              if (pt) loadPoint(pt);
+            }
+          },
+        });
+      }).catch(err => console.warn('[cockpit] Einstellungen nicht verfügbar:', err));
 
       // Start: läuft schon ein Kontext (anderer Tab oder Link), direkt diesen Ort laden
       setTimeout(() => {
