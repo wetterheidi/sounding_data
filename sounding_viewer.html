@@ -8864,7 +8864,9 @@
       const isLoading = () => loadBtn.disabled;
       let applying = false;    // true, solange eine Änderung von außen übernommen wird
       let queuedPoint = null;  // Ort, der während eines laufenden Abrufs ankam
-      let loadedKey = '';
+      let queuedReload = false; // dabei auch neu laden, wenn der Ort schon gezeigt wird (Modellwechsel)
+      let contextPoint = null; // Ort des laufenden Abrufs, wenn ihn der Kontext ausgelöst hat
+      let loadedKey = '';      // Ort des gezeigten Profils
 
       // Kleiner Hinweis unten rechts (der Ladedialog ist beim Sync-Abruf zu)
       const toastEl = document.createElement('div');
@@ -8896,9 +8898,11 @@
         }
       }
       async function loadPoint(p) {
-        if (!p || keyOf(p) === loadedKey) return;
-        if (isLoading()) { queuedPoint = p; return; }
+        if (!p) return;
         lastPoint = p;
+        if (isLoading()) { queuedPoint = p; return; }
+        if (keyOf(p) === loadedKey) { hideToast(); return; }   // z. B. zurück nach einem Ort ohne Daten
+        contextPoint = p;
         selectMainModel();
         setOmLocation(p.lat, p.lon);
         document.getElementById('om-alias').value = p.label ?? '';
@@ -8908,6 +8912,19 @@
         const before = chk.checked;
         chk.checked = true;
         try { await omLoadFromApi(); } finally { chk.checked = before; }
+      }
+
+      // Meldung nach einem gescheiterten Abruf. Das vorige Profil bleibt stehen,
+      // deshalb dazusagen, für welchen Ort es gilt.
+      function failText(raw) {
+        const label = (p) => p.label || `${round4(p.lat)}, ${round4(p.lon)}`;
+        const where = contextPoint ? label(contextPoint) : 'Der Ort';
+        const model = document.getElementById('om-model')?.selectedOptions[0]?.textContent.split(' · ')[0] ?? 'Modell';
+        const why = /No data is available for this location/i.test(raw) ? ` liegt außerhalb des Gebiets von ${model}` : `: ${raw}`;
+        const s = STATE.soundings[0];
+        const still = s?.target_lat != null
+          ? ` – gezeigt wird weiter ${s.model} für ${label({ lat: s.target_lat, lon: s.target_lon, label: s.location_alias })}.` : '.';
+        return where + why.replace(/\.$/, '') + still;
       }
 
       // Kontext → Zeit: Profil mit der nächstliegenden valid_time
@@ -8934,16 +8951,22 @@
         if (s?.valid_time) sync.set({ time: s.valid_time });
       };
 
-      // Nach jedem Abruf: Ort und Lauf melden, Kontextzeit übernehmen
+      // Nach jedem Abruf: Lauf melden, Kontextzeit übernehmen. Den Ort nur, wenn
+      // er hier geladen wurde (Ladedialog): kam er aus dem Kontext, kennen ihn
+      // alle schon. Nach einem Fehler nichts melden – STATE enthält dann noch das
+      // vorige Profil, und dessen Ort würde alle Panels zurückspringen lassen.
       function afterLoad() {
         const st = document.getElementById('om-status');
-        if (st?.classList.contains('error')) toast(st.textContent, true); else hideToast();
+        const failed = !!st?.classList.contains('error');
+        if (failed) toast(failText(st.textContent), true); else hideToast();
+        const fromContext = !!contextPoint;
+        contextPoint = null;
         const s = STATE.soundings[0];
-        if (s && s.model !== 'Radiosonde' && s.target_lat != null) {
+        if (!failed && s && s.model !== 'Radiosonde' && s.target_lat != null) {
           loadedKey = keyOf({ lat: s.target_lat, lon: s.target_lon });
           if (sync.follow) {
             const cur = sync.get().point;
-            if (keyOf(cur) !== loadedKey) {
+            if (!fromContext && keyOf(cur) !== loadedKey) {
               sync.set({ point: {
                 lat: s.target_lat, lon: s.target_lon,
                 ...(s.location_alias ? { label: s.location_alias } : {}),
@@ -8957,7 +8980,12 @@
             applyTime(sync.get().time);
           }
         }
-        if (queuedPoint) { const p = queuedPoint; queuedPoint = null; loadPoint(p); }
+        if (queuedPoint) {
+          const p = queuedPoint;
+          queuedPoint = null;
+          if (queuedReload) { queuedReload = false; loadedKey = ''; }
+          loadPoint(p);
+        }
       }
       new MutationObserver(() => { if (!isLoading()) afterLoad(); })
         .observe(loadBtn, { attributes: true, attributeFilter: ['disabled'] });
@@ -9010,10 +9038,11 @@
             showModelNote(anchor, key ? null : p.model, document.getElementById('om-model')?.selectedOptions[0]?.textContent);
             if (!key) return;
             selectMainModel();
-            // schon geladene Modelldaten: mit dem neuen Hauptmodell neu laden
-            if (changed && loadedKey) {
+            // mit dem neuen Hauptmodell neu laden: schon geladene Modelldaten, und
+            // einen Ort, für den das vorige Modell keine Daten hatte
+            if (changed && (loadedKey || lastPoint)) {
               const pt = sync.get().point || lastPoint;
-              loadedKey = '';
+              if (isLoading()) queuedReload = true; else loadedKey = '';
               if (pt) loadPoint(pt);
             }
           },

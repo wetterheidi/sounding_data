@@ -360,6 +360,12 @@ genug beieinanderliegen.
 - **DEM-Höhe:** Checkbox blendet eine Referenzlinie auf Basis Copernicus-DEM90 ein (Standard: aus)
 - **Modellwolken:** per Default aktiv (nutzt QW/QI/Bedeckungsgrad des Modells statt reiner RH-Schwelle)
 
+### Ort und Zeit im cockpit
+Unter cockpit.wetterheidi.de folgt der Viewer dem gemeinsamen Ort. Hat das Modell dort keine
+Daten (z. B. außerhalb des ICON-D2-Gebiets), bleibt das vorige Profil stehen und eine Meldung
+unten rechts sagt, für welchen Ort es gilt; der gemeinsame Ort ändert sich dadurch nicht. An
+die anderen Panels gemeldet wird ein Ort nur, wenn er hier im Ladedialog geladen wurde.
+
 ### Schmale Fenster (Kompakt-Layout, z. B. Cockpit-Panel)
 Ab einer Viewer-Breite von **≤ 1400 px** (im Cockpit: Breite des iframe-Panels) schaltet das Layout
 um, damit das Diagramm den Platz behält. Die Projektion ändert sich dabei nicht: Die Neigung aller
