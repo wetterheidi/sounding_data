@@ -8920,13 +8920,24 @@
       // den Bestand (sonst würde er nur als Vergleichskurve dazukommen).
       // Hauptmodell vom cockpit (s. unten, bindPrefs); null = eigenes Modell
       let mainModel = null, lastPoint = null;
+      // Eingebettet erst laden, wenn das cockpit-Modell bekannt ist
+      let modelReady = !sync.embedded;
+      function setModelReady() {
+        if (modelReady) return;
+        modelReady = true;
+        const p = queuedPoint;
+        queuedPoint = null;
+        loadPoint(p);
+      }
+      if (!modelReady) setTimeout(setModelReady, 3000);   // Hülle antwortet nicht: eigenes Modell
       function selectMainModel() {
-        if (!mainModel) return;
-        const src = mainModel.slice(0, 2);   // 'ml' | 'pl'
+        const src = mainModel ? mainModel.slice(0, 2) : currentSrc === 'pl' ? 'pl' : 'ml';
         if (currentSrc !== src) setSource(src);
         const sel = document.getElementById('om-model');
-        if (!sel.options.length) fillOmModels(src);   // Liste entsteht sonst erst beim Öffnen des Dialogs
-        if ([...sel.options].some(o => o.value === mainModel) && sel.value !== mainModel) {
+        // Modellliste und Vorhersagestunden entstehen sonst erst beim Öffnen des
+        // Dialogs. Ohne sie ginge der Abruf ohne Modellnamen hinaus.
+        if (!sel.options.length) { fillOmModels(src); applyOmModelUi(); }
+        if (mainModel && [...sel.options].some(o => o.value === mainModel) && sel.value !== mainModel) {
           sel.value = mainModel;
           sel.dispatchEvent(new Event('change', { bubbles: true }));
         }
@@ -8951,7 +8962,7 @@
       async function loadPoint(p) {
         if (!p) return;
         lastPoint = p;
-        if (choosing || isLoading()) { queuedPoint = p; return; }
+        if (!modelReady || choosing || isLoading()) { queuedPoint = p; return; }
         if (keyOf(p) === loadedKey) { hideToast(); return; }   // z. B. zurück nach einem Ort ohne Daten
         contextPoint = p;
         selectMainModel();
@@ -9092,13 +9103,17 @@
         };
         bindPrefs({
           apply(p) {
-            const key = mapModel(p.model, MODEL);
-            const changed = key && key !== mainModel;
+            // Fehlt das cockpit-Modell hier (AIFS): ICON-D2 mit Hinweis
+            const known = mapModel(p.model, MODEL);
+            const key = known ?? MODEL.icon_d2;
+            const changed = key !== mainModel;
             mainModel = key;
-            const anchor = document.getElementById('om-model')?.closest('.om-field');
-            showModelNote(anchor, key ? null : p.model, document.getElementById('om-model')?.selectedOptions[0]?.textContent);
-            if (!key) return;
+            for (const anchor of [document.getElementById('om-model')?.closest('.om-field'), document.getElementById('diagram-head')]) {
+              showModelNote(anchor, known ? null : p.model, OM_ML_MODELS[MODEL.icon_d2].label);
+            }
+            window.dispatchEvent(new Event('resize'));   // der Hinweis nimmt dem Diagramm Höhe
             selectMainModel();
+            if (!modelReady) { setModelReady(); return; }
             // mit dem neuen Hauptmodell neu laden: schon geladene Modelldaten, und
             // einen Ort, für den das vorige Modell keine Daten hatte
             if (changed && (loadedKey || lastPoint)) {
@@ -9108,7 +9123,7 @@
             }
           },
         });
-      }).catch(err => console.warn('[cockpit] Einstellungen nicht verfügbar:', err));
+      }).catch(err => { console.warn('[cockpit] Einstellungen nicht verfügbar:', err); setModelReady(); });
 
       // Start: läuft schon ein Kontext (anderer Tab oder Link), direkt diesen Ort laden
       setTimeout(() => {

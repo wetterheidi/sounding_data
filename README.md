@@ -366,6 +366,11 @@ Daten (z. B. außerhalb des ICON-D2-Gebiets), bleibt das vorige Profil stehen un
 unten rechts sagt, für welchen Ort es gilt; der gemeinsame Ort ändert sich dadurch nicht. An
 die anderen Panels gemeldet wird ein Ort nur, wenn er hier im Ladedialog geladen wurde.
 
+Das Hauptmodell gibt das cockpit vor (Einstellungen → Modell); geladen wird erst, wenn es bekannt
+ist. Gibt es das Modell hier nicht (ECMWF AIFS), lädt der Viewer ICON-D2, und ein Hinweis über dem
+Diagramm sagt das. Die Vorhersagestunden sind wie im Ladedialog die zuletzt für das Modell
+benutzten, sonst dessen Vorgabe.
+
 ### Nur das Diagramm (`?view=diagramm`)
 Für das TlogP-Fenster im cockpit (Klick auf den Ort in der Karte): nur die Diagrammfläche, darüber
 eine Zeile mit Ort, Modell und Gültigkeit. Ort, Zeit und Modell kommen vom cockpit. Liegt der
