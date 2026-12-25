@@ -366,6 +366,9 @@ Daten (z. B. außerhalb des ICON-D2-Gebiets), bleibt das vorige Profil stehen un
 unten rechts sagt, für welchen Ort es gilt; der gemeinsame Ort ändert sich dadurch nicht. An
 die anderen Panels gemeldet wird ein Ort nur, wenn er hier im Ladedialog geladen wurde.
 
+Solange niemand den Zeitregler bewegt hat, zeigt der Viewer im cockpit wie die Karte „jetzt“, also
+den Termin, der der aktuellen Uhrzeit am nächsten liegt, und geht mit der Uhr mit.
+
 Das Hauptmodell gibt das cockpit vor (Einstellungen → Modell); geladen wird erst, wenn es bekannt
 ist. Gibt es das Modell hier nicht (ECMWF AIFS), lädt der Viewer ICON-D2, und ein Hinweis über dem
 Diagramm sagt das. Die Vorhersagestunden sind wie im Ladedialog die zuletzt für das Modell

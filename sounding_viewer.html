@@ -8991,9 +8991,11 @@
       }
 
       // Solange niemand den Zeitregler bewegt hat, steht er auf „jetzt“, ohne dass
-      // eine Zeit im Kontext liegt: Das Diagrammfenster zeigt dann auch „jetzt“.
-      const sharedTime = () => sync.get().time ?? (DIAGRAM_ONLY ? new Date().toISOString() : null);
-      if (DIAGRAM_ONLY) setInterval(() => { if (sync.follow && !sync.get().time) applyTime(sharedTime()); }, 60e3);
+      // eine Zeit im Kontext liegt: Eingebettet zeigt der Viewer dann auch „jetzt“
+      // und geht mit der Uhr mit.
+      const FOLLOW_NOW = sync.embedded || DIAGRAM_ONLY;
+      const sharedTime = () => sync.get().time ?? (FOLLOW_NOW ? new Date().toISOString() : null);
+      if (FOLLOW_NOW) setInterval(() => { if (sync.follow && !sync.get().time) applyTime(sharedTime()); }, 60e3);
 
       // Kontext → Zeit: Profil mit der nächstliegenden valid_time
       function applyTime(t) {
