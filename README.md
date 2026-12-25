@@ -366,6 +366,13 @@ Daten (z. B. außerhalb des ICON-D2-Gebiets), bleibt das vorige Profil stehen un
 unten rechts sagt, für welchen Ort es gilt; der gemeinsame Ort ändert sich dadurch nicht. An
 die anderen Panels gemeldet wird ein Ort nur, wenn er hier im Ladedialog geladen wurde.
 
+### Nur das Diagramm (`?view=diagramm`)
+Für das TlogP-Fenster im cockpit (Klick auf den Ort in der Karte): nur die Diagrammfläche, darüber
+eine Zeile mit Ort, Modell und Gültigkeit. Ort, Zeit und Modell kommen vom cockpit. Liegt der
+Zeitregler außerhalb der geladenen Termine (stündlich bis zum Ende des Laufs, höchstens +78 h;
+Druckflächen alle 3 h bis +72 h), steht dort eine Warnung. Header, Zeitleiste,
+Datenpanel, Indizes und Zusatzprofile gibt es nur im vollen Viewer.
+
 ### Schmale Fenster (Kompakt-Layout, z. B. Cockpit-Panel)
 Ab einer Viewer-Breite von **≤ 1400 px** (im Cockpit: Breite des iframe-Panels) schaltet das Layout
 um, damit das Diagramm den Platz behält. Die Projektion ändert sich dabei nicht: Die Neigung aller

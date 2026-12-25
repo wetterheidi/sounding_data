@@ -6,6 +6,9 @@
        Das Folgen steuert dann der zentrale Schalter der Hülle. -->
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embedded');</script>
   <style>html.embedded header h1 { display: none !important; }</style>
+  <!-- cockpit: ?view=diagramm = eigenes Fenster nur mit dem Diagramm; Ort, Modell
+       und Zeit stehen in #diagram-head. Auswertung: im vollen Viewer. -->
+  <script>if (new URLSearchParams(location.search).get('view') === 'diagramm') document.documentElement.dataset.view = 'diagramm';</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TlogP Sounding Viewer</title>
@@ -1067,6 +1070,19 @@
       #cursor-strip #cur-rh { min-width: 5ch; }
       #cursor-strip #cur-wind { min-width: 15ch; }
     }
+
+    /* Nur das Diagramm (?view=diagramm, Fenster im cockpit) */
+    #diagram-head { display: none; }
+    html[data-view="diagramm"] :is(header, #timebar, #cursor-strip, #data-panel, #profile-strip, #sidebar) { display: none !important; }
+    html[data-view="diagramm"] #diagram-head {
+      display: block;
+      padding: 5px 12px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      font: 12px var(--mono);
+      color: var(--text);
+    }
+    #diagram-head-warn { color: #e0a030; font-weight: 600; }
   </style>
   <!-- wetterheidi-Grundwerte (theme.css beim Build aus meteokit kopiert); der
        zweite Wert greift nur ohne theme.css. Fachliche Farben bleiben. -->
@@ -1288,6 +1304,9 @@
   <!-- Mauszeiger-Werte im Kompakt-Layout (Abschnitt wird per JS aus der
        Seitenleiste hierher umgehängt) -->
   <div id="cursor-strip"></div>
+
+  <!-- Kopfzeile der reinen Diagrammansicht (?view=diagramm) -->
+  <div id="diagram-head"><span id="diagram-head-text">Kein Profil geladen</span> <span id="diagram-head-warn"></span></div>
 
   <div id="main">
 
@@ -5339,6 +5358,11 @@
       }
       document.getElementById('chip-time').textContent =
         `${timeStr}  ${snd.n_levels_loaded ?? '?'} Level`;
+      // ?view=diagramm: Ort, Modell und Gültigkeit des gezeigten Profils
+      const where = snd.location_alias
+        ?? (snd.target_lat != null ? `${Number(snd.target_lat).toFixed(3)}, ${Number(snd.target_lon).toFixed(3)}` : '');
+      document.getElementById('diagram-head-text').textContent =
+        [where, snd.model, snd.valid_time ? `${snd.valid_time.slice(0, 10)} ${timeStr}` : timeStr].filter(Boolean).join(' · ');
     }
 
     document.getElementById('timeslider').addEventListener('input', e => {
@@ -6556,7 +6580,11 @@
       if (!p.steps || typeof p.steps !== 'object') p.steps = {};
       return p;
     })();
+    // Diagrammfenster (?view=diagramm): lädt nach eigenen Regeln und lässt die
+    // gemerkten Einstellungen und Orte des vollen Viewers unverändert
+    const DIAGRAM_ONLY = document.documentElement.dataset.view === 'diagramm';
     function persistOmPrefs() {
+      if (DIAGRAM_ONLY) return;
       try { localStorage.setItem(OM_SETTINGS_KEY, JSON.stringify(omPrefs)); } catch { /* ignorieren */ }
     }
 
@@ -6752,6 +6780,7 @@
     // überschreibt keinen früher vergebenen). Modell und Vorhersagestunden
     // sind immer die zuletzt an diesem Ort benutzten.
     async function recordLocHistory(lat, lon, alias, { model = '', steps = '' } = {}) {
+      if (DIAGRAM_ONLY) return;
       const place = await reverseGeocodePlace(lat, lon);   // gecacht, meist sofort
       const list = loadLocHistory();
       const idx = list.findIndex(e => sameLoc(e, lat, lon));
@@ -8853,6 +8882,11 @@
         .catch(err => console.warn('[cockpit] Tag/Nacht-Abgleich nicht verfügbar:', err));
     }
 
+    // Diagrammansicht: hier gibt es keinen Ladedialog, der Ort kommt aus der Karte
+    if (document.documentElement.dataset.view === 'diagramm') {
+      document.querySelector('#empty-state p').textContent = 'Kein Profil geladen. Ort in der Karte setzen.';
+    }
+
     function initCockpitSync({ createContextSync, contextFromSearch }) {
       const FOLLOW_KEY = 'tlogp-sync';
       let follow = true;
@@ -8897,10 +8931,27 @@
           sel.dispatchEvent(new Event('change', { bubbles: true }));
         }
       }
+      // Diagrammfenster: ohne Ladedialog lassen sich keine Stunden wählen, es soll
+      // aber dem Zeitregler folgen. Deshalb stündlich, so weit der Lauf reicht
+      // (höchstens +78 h); Druckflächen alle 3 h.
+      let choosing = false;
+      async function setDiagramSteps() {
+        const key = document.getElementById('om-model').value;
+        const cfg = OM_ML_MODELS[key];
+        let value = '0:72:3';
+        if (cfg) {
+          choosing = true;
+          let max = 48;
+          try { max = await omFetchMaxStep(cfg); } catch { /* bleibt bei 48 h */ } finally { choosing = false; }
+          value = `0:${Math.min(max, 78)}:1`;
+        }
+        ++omMaxStepReqId;   // laufende Vorbelegung des Dialogs verwerfen
+        document.getElementById('om-steps').value = value;
+      }
       async function loadPoint(p) {
         if (!p) return;
         lastPoint = p;
-        if (isLoading()) { queuedPoint = p; return; }
+        if (choosing || isLoading()) { queuedPoint = p; return; }
         if (keyOf(p) === loadedKey) { hideToast(); return; }   // z. B. zurück nach einem Ort ohne Daten
         contextPoint = p;
         selectMainModel();
@@ -8911,6 +8962,7 @@
         const chk = document.getElementById('chk-replace');
         const before = chk.checked;
         chk.checked = true;
+        if (DIAGRAM_ONLY) await setDiagramSteps();
         try { await omLoadFromApi(); } finally { chk.checked = before; }
       }
 
@@ -8927,6 +8979,11 @@
         return where + why.replace(/\.$/, '') + still;
       }
 
+      // Solange niemand den Zeitregler bewegt hat, steht er auf „jetzt“, ohne dass
+      // eine Zeit im Kontext liegt: Das Diagrammfenster zeigt dann auch „jetzt“.
+      const sharedTime = () => sync.get().time ?? (DIAGRAM_ONLY ? new Date().toISOString() : null);
+      if (DIAGRAM_ONLY) setInterval(() => { if (sync.follow && !sync.get().time) applyTime(sharedTime()); }, 60e3);
+
       // Kontext → Zeit: Profil mit der nächstliegenden valid_time
       function applyTime(t) {
         const list = STATE.soundings;
@@ -8937,6 +8994,10 @@
           const d = Math.abs(Date.parse(s.valid_time) - ms);
           if (d < bestDiff) { bestDiff = d; best = i; }
         });
+        // Zeitregler außerhalb der geladenen Termine: in der Diagrammansicht sagen,
+        // dass das Profil zu einer anderen Zeit gehört (Termine bis 3 h Abstand)
+        document.getElementById('diagram-head-warn').textContent =
+          bestDiff > 95 * 60e3 ? `⚠ Zeitregler: ${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '';
         if (best < 0 || best === STATE.currentIdx) return;
         applying = true;
         try { jumpTo(best); } finally { applying = false; }
@@ -8977,7 +9038,7 @@
               const rd = s.run_date;
               sync.set({ run: { model: s.model, init: `${rd.slice(0, 4)}-${rd.slice(4, 6)}-${rd.slice(6, 8)}T${String(s.run_hour).padStart(2, '0')}:00Z` } });
             }
-            applyTime(sync.get().time);
+            applyTime(sharedTime());
           }
         }
         if (queuedPoint) {
